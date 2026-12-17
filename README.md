@@ -37,7 +37,7 @@ pipeline runs with no secrets configured. You should see:
 
 ```
 [2/5] filtering
-  prefilter: 12 -> 4 (dropped title=6 location=1 stale=1)
+  prefilter: 12 -> 4 (dropped title=6 location=1 stale=1 experience=0)
 [3/5] screening 4 jobs (keyword stub — DEV ONLY)
   4 scored >= 5.5
 [5/5] digest
@@ -224,7 +224,7 @@ jobhunt/
   cli.py         argparse: profile / run / applied / stats
 config.yaml      filters, thresholds, paths
 companies.yaml   boards to poll
-  tests/           82 tests, no network, no key
+  tests/           95 tests, no network, no key
 ```
 
 HTTP is kept out of the parsers on purpose. Each `parse_*(slug, company, body)`

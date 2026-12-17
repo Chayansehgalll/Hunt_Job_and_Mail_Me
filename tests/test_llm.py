@@ -176,6 +176,33 @@ def test_scores_are_clamped_to_the_0_10_range():
     assert [j.score for j in jobs] == [10.0, 0.0]
 
 
+def test_screen_caps_score_when_jd_requires_5plus_years():
+    """Regression: a '5+ years of experience' JD scored 7-8 for a 1-year
+    candidate because the skills aligned. The deterministic cap must win
+    over the model's score, whatever it returns."""
+    jobs = make_jobs(1, desc="Must have 5+ years of experience in professional "
+                             "software engineering. Build RAG with LangGraph.")
+    stub = StubProvider([scores_reply(jobs, score=9.0)])
+    llm.screen(jobs, PROFILE, batch_size=8, provider=stub, model="m")
+    assert jobs[0].score == 4.0
+    assert "requires 5+" in jobs[0].reason
+
+
+def test_screen_does_not_cap_a_3_year_requirement():
+    """3 years is a stretch for this candidate, not a hard gate: the LLM
+    score stands and the reason can say why."""
+    jobs = make_jobs(1, desc="3-6 years of experience for LLM applications.")
+    stub = StubProvider([scores_reply(jobs, score=8.0)])
+    llm.screen(jobs, PROFILE, batch_size=8, provider=stub, model="m")
+    assert jobs[0].score == 8.0
+
+
+def test_keyword_screen_also_caps_5plus_year_jds():
+    jobs = make_jobs(1, desc="5+ years of experience. LangGraph RAG FastAPI Python.")
+    llm.keyword_screen(jobs, PROFILE)
+    assert jobs[0].score <= 4.0
+
+
 def test_fenced_reply_with_preamble_still_scores(capsys):
     jobs = make_jobs(1)
     stub = StubProvider([

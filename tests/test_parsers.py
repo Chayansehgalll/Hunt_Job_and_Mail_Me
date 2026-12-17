@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from jobhunt import mock
 from jobhunt.fetch import parse_ashby, parse_greenhouse, parse_lever, strip_html
 from jobhunt.mock import fetch_all_mock
-from jobhunt.prefilter import prefilter
+from jobhunt.prefilter import min_required_years, prefilter
 
 CONFIG = yaml.safe_load((Path(__file__).resolve().parent.parent / "config.yaml")
                         .read_text(encoding="utf-8"))
@@ -268,6 +268,42 @@ def test_remote_india_role_is_kept():
 def test_empty_filters_keep_everything():
     jobs = fetch_all_mock()
     assert len(prefilter(jobs, {})) == len(jobs)
+
+
+# ------------------------------------------------------- experience gate -----
+
+@pytest.mark.parametrize("text,expected", [
+    ("Have 5+ years of experience in professional software engineering.", 5),
+    ("3-6 years of senior backend experience required", 3),
+    ("at least 4 years of experience", 4),
+    ("Requires 5 years of experience with TypeScript", 5),
+    ("2+ years with TypeScript, 5+ years overall", 5),
+    ("1-3 years building Python services", 1),
+    ("Build RAG services. Once a year we meet offsite.", None),
+    ("For the past 5 years we have built developer tools.", None),
+    ("No stated requirement.", None),
+])
+def test_min_required_years_reads_real_jd_phrasing(text, expected):
+    assert min_required_years(text) == expected
+
+
+def test_prefilter_drops_5plus_year_jd_before_any_llm_call():
+    """The Supabase regression: a perfect skills match demanding 5+ years
+    for a 1.3-year candidate must die in the free gate, not reach screening."""
+    from jobhunt.fetch import Job
+    assert FILTERS["max_required_years"] == 4
+    j = Job(job_id="ashby:supabase:1", ats="ashby", company="Supabase",
+            title="Software Engineer - AI Tooling", location="Remote, Global",
+            url="https://example.com",
+            description="MUST HAVE: Have 5+ years of experience in professional "
+                        "software engineering experience. Strong TypeScript, "
+                        "agents, MCP, evaluation frameworks.")
+    assert prefilter([j], FILTERS) == []
+    stretch = Job(job_id="ashby:x:2", ats="ashby", company="X",
+                  title="AI Engineer", location="Bengaluru, India",
+                  url="https://example.com",
+                  description="3-6 years building LLM applications with RAG.")
+    assert prefilter([stretch], FILTERS) == [stretch]
 
 
 # ------------------------------------------------- GenAI targeting (config) --

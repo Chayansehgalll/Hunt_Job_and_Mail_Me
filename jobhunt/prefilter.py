@@ -17,6 +17,29 @@ def _any_match(patterns: list[str], text: str) -> bool:
     return any(re.search(p, text, re.I) for p in patterns)
 
 
+# Experience requirements stated as a minimum ("5+ years of experience",
+# "3-6 years", "at least 4 years"). Deliberately strict patterns: a bare
+# "5 years" in perks copy ("once a year", "for the past 5 years we...") must
+# not read as a requirement, so plain "<n> years" alone does not match.
+_YEAR_REQ = re.compile(
+    r"(\d{1,2})\s*(?:\+\s*years?\b|[-–—]\s*\d{1,2}\s*years?\b|to\s+\d{1,2}\s*years?\b)"
+    r"|(?:at\s+least|minimum\s+of|requires?|required)\s+(\d{1,2})\s+years?\b"
+    r"|(\d{1,2})\s+years?\s+of\s+(?:[\w-]+\s+){0,3}experience\b",
+    re.I)
+
+
+def min_required_years(text: str | None) -> int | None:
+    """Lowest years-of-experience a JD states as a requirement, or None.
+
+    For a range ("3-6 years") this is the lower bound. When a JD states
+    several minima ("2+ years with X, 5+ years overall") the maximum wins:
+    the hardest stated requirement is the gate a recruiter will apply.
+    """
+    vals = [int(g) for m in _YEAR_REQ.finditer(text or "")
+            for g in m.groups() if g]
+    return max(vals) if vals else None
+
+
 def _parse_date(value: str | None) -> datetime | None:
     if not value:
         return None
@@ -52,8 +75,14 @@ def prefilter(jobs: list[Job], cfg: dict) -> list[Job]:
     allow_remote = bool(cfg.get("allow_remote", True))
     max_age = cfg.get("max_age_days")
     cutoff = datetime.now(timezone.utc) - timedelta(days=max_age) if max_age else None
+    # Deterministic seniority gate: a JD demanding more years than this is
+    # dropped here, for free, before the LLM can talk itself into scoring it
+    # 7/10 on vibes (a real Supabase posting did exactly that: "5+ years of
+    # experience" scored for a 1-year candidate). See llm._experience_cap
+    # for the same rule applied as a score cap when this gate is loosened.
+    max_required_years = cfg.get("max_required_years")
 
-    kept, stats = [], {"title": 0, "location": 0, "age": 0}
+    kept, stats = [], {"title": 0, "location": 0, "age": 0, "experience": 0}
     for j in jobs:
         title_ok = _any_match(inc, j.title)
         if not title_ok and generic_inc and _any_match(generic_inc, j.title):
@@ -62,6 +91,12 @@ def prefilter(jobs: list[Job], cfg: dict) -> list[Job]:
         if not title_ok or (exc and _any_match(exc, j.title)):
             stats["title"] += 1
             continue
+
+        if max_required_years is not None:
+            required = min_required_years(j.description)
+            if required is not None and required > int(max_required_years):
+                stats["experience"] += 1
+                continue
 
         if locs:
             location_hay = f"{j.location} {j.title}".lower()
@@ -102,5 +137,6 @@ def prefilter(jobs: list[Job], cfg: dict) -> list[Job]:
         kept.append(j)
 
     print(f"  prefilter: {len(jobs)} -> {len(kept)} "
-          f"(dropped title={stats['title']} location={stats['location']} stale={stats['age']})")
+          f"(dropped title={stats['title']} location={stats['location']} "
+          f"stale={stats['age']} experience={stats['experience']})")
     return kept

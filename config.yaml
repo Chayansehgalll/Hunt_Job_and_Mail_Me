@@ -122,6 +122,7 @@ filters:
     - '\bfront-end\b'
     - '\bdata engineer\b'
     - '\bsde\s*(iii|3)\b'
+    - 'software development engineer\s*(iii|3)\b'
     - '\bphd\b'
     - '\bdevops\b'
     - '\bsre\b'
@@ -176,6 +177,11 @@ filters:
 
   allow_remote: true
   max_age_days: 45
+  # Deterministic seniority gate (jobhunt/prefilter.py:min_required_years):
+  # a JD demanding more than this many years ("5+ years of experience") is
+  # dropped before any LLM call. Candidate has 1yr4mo full-time, so 5+ is
+  # out and 3-4 stays as a stretch the LLM screen can still judge.
+  max_required_years: 4
 
 screen_batch_size: 10
 screen_jd_chars: 2600

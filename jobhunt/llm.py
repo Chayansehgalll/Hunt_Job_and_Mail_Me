@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from .fetch import Job
+from .prefilter import min_required_years
 from .providers import LLMError, Provider, resolve
 
 _FENCE_OPEN = re.compile(r"^\s*```(?:json|JSON)?\s*", re.M)
@@ -128,6 +129,45 @@ def build_profile(resume_bytes: bytes | None = None, resume_text: str | None = N
     return profile
 
 
+def _experience_cap(description: str | None, profile: dict) -> tuple[float, int] | None:
+    """Deterministic seniority cap from the JD's stated years requirement.
+
+    The LLM screen is told to penalise seniority mismatch hard, but in
+    practice it scored a "5+ years of experience" posting 7-8/10 for a
+    1.3-year candidate because the skills aligned. Skills alignment must
+    not override a hard years gate, so the cap is applied in code:
+
+      required > candidate + 2 years and required >= 5  -> cap 4.0 (never digest)
+      required > candidate + 2 years (i.e. 4 for ~1yr)   -> cap 6.0 (stretch only)
+
+    Returns (cap, required_years) or None when the JD states no requirement
+    the cap applies to. The prefilter normally drops 5+ roles before this
+    point (config max_required_years); this is the same rule as a score cap
+    for when that gate is loosened or screen() is called directly.
+    """
+    try:
+        years = float(profile.get("years_experience") or 0)
+    except (TypeError, ValueError):
+        years = 0.0
+    required = min_required_years(description)
+    if required is None or required <= years + 2:
+        return None
+    return (4.0, required) if required >= 5 else (6.0, required)
+
+
+def _apply_experience_cap(job: Job, profile: dict) -> None:
+    cap = _experience_cap(job.description, profile)
+    if cap and job.score is not None and job.score > cap[0]:
+        job.score = cap[0]
+        try:
+            years = float(profile.get("years_experience") or 0)
+        except (TypeError, ValueError):
+            years = 0.0
+        job.reason = (f"{job.reason} Capped at {cap[0]:.0f}: JD requires "
+                      f"{cap[1]}+ years, candidate has {years:g}."
+                      ).strip()
+
+
 # ----------------------------------------------------------------- screen ---
 
 SCREEN_SYSTEM = """You screen job postings for one candidate. You are strict.
@@ -219,6 +259,7 @@ def screen(jobs: list[Job], profile: dict, batch_size: int = 8, jd_chars: int = 
             except (TypeError, ValueError):
                 j.score = 0.0
             j.reason = str(r.get("reason", "")).strip()
+            _apply_experience_cap(j, profile)
 
         print(f"  screened {min(start + batch_size, len(jobs))}/{len(jobs)}")
 
@@ -346,4 +387,5 @@ def keyword_screen(jobs: list[Job], profile: dict, **_) -> list[Job]:
         shown = genai_hits + [h for h in hits if h not in genai_hits]
         j.reason = ("[keyword stub] matched: " + ", ".join(shown[:5])) if hits \
             else "[keyword stub] no skill overlap"
+        _apply_experience_cap(j, profile)
     return jobs
