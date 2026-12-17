@@ -4,6 +4,8 @@
 # your actual resume and the profile derived from it
 resume.*
 resume.pdf
+Chayan_Sehgal_GenAI_Engineer.pdf
+*GenAI_Engineer.pdf
 profile.json
 !profile.example.json
 # generated output

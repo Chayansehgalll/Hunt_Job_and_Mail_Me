@@ -1,13 +1,46 @@
+# Boards are picked for Chayan_Sehgal_GenAI_Engineer.pdf (junior/mid applied
+# GenAI: LangGraph/RAG/agents/evals, FastAPI, React/TS) and India/remote-global
+# eligibility, not for generic SWE volume. Every slug below was verified live
+# (HTTP 200 from its ATS API) -- a dead slug returns nothing, so check the
+# per-board counts on each run. Keeping extra boards is cheap: the title +
+# location + GenAI-JD prefilter (config.yaml) drops almost everything for free
+# before any LLM call, so a board with zero matches today can still surface
+# tomorrow's APAC/India GenAI role.
+#
+# Tier 1 -- India GenAI / high-volume India product boards (highest
+#   probability of a junior India-based GenAI SDE role):
 companies:
+  - { ats: ashby, slug: sarvam, name: Sarvam AI }
   - { ats: greenhouse, slug: razorpaysoftwareprivatelimited, name: Razorpay }
   - { ats: greenhouse, slug: groww, name: Groww }
   - { ats: greenhouse, slug: druva, name: Druva }
-  - { ats: greenhouse, slug: vercel, name: Vercel }
   - { ats: lever, slug: meesho, name: Meesho }
   - { ats: lever, slug: zeta, name: Zeta }
+  # Tier 2 -- global GenAI/LLM product companies (mostly APAC/remote-global
+  #   roles survive the location gate; US on-site roles are filtered out):
+  - { ats: ashby, slug: openai, name: OpenAI }
+  - { ats: greenhouse, slug: anthropic, name: Anthropic }
+  - { ats: ashby, slug: perplexity, name: Perplexity }
+  - { ats: ashby, slug: cohere, name: Cohere }
+  - { ats: ashby, slug: langchain, name: LangChain }
+  - { ats: ashby, slug: llamaindex, name: LlamaIndex }
+  - { ats: ashby, slug: sierra, name: Sierra }
+  - { ats: ashby, slug: cognition, name: Cognition }
+  - { ats: ashby, slug: harvey, name: Harvey }
+  - { ats: ashby, slug: writer, name: Writer }
+  - { ats: ashby, slug: elevenlabs, name: ElevenLabs }
+  - { ats: ashby, slug: runway, name: Runway }
+  - { ats: ashby, slug: replit, name: Replit }
+  - { ats: greenhouse, slug: stabilityai, name: Stability AI }
+  # Tier 3 -- AI infra / devtool companies matching the resume stack
+  #   (vector search, Postgres/AI platform, Next.js/React, LLM serving):
+  - { ats: ashby, slug: pinecone, name: Pinecone }
+  - { ats: ashby, slug: baseten, name: Baseten }
+  - { ats: greenhouse, slug: scaleai, name: Scale AI }
+  - { ats: ashby, slug: supabase, name: Supabase }
+  - { ats: greenhouse, slug: vercel, name: Vercel }
+  # Tier 4 -- global product companies building AI features (generic SWE
+  #   titles only pass when the JD is GenAI work -- see config.yaml):
   - { ats: ashby, slug: notion, name: Notion }
   - { ats: ashby, slug: ramp, name: Ramp }
   - { ats: ashby, slug: linear, name: Linear }
-  - { ats: ashby, slug: perplexity, name: Perplexity }
-  - { ats: ashby, slug: supabase, name: Supabase }
-  - { ats: ashby, slug: sarvam, name: Sarvam AI }

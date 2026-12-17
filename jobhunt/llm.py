@@ -76,18 +76,28 @@ def _as_list(payload: Any) -> list[dict]:
 # ---------------------------------------------------------------- profile ---
 
 PROFILE_PROMPT = """Extract a structured job-search profile from this resume.
+This search targets applied GenAI/LLM product-engineering roles (AI Engineer,
+LLM Engineer, GenAI Software Engineer, agentic/RAG roles), so extract that
+evidence faithfully and never inflate it: project-level GenAI work stays
+project-level, "basics" stays basics, and target titles must be realistic for
+the stated years of experience -- no senior/staff titles for a junior.
 
 Return ONLY a JSON object, no prose, no markdown fences:
 {
   "name": str,
   "current_title": str,
+  "location": str,             // candidate's location/country if stated
   "years_experience": number,
-  "core_skills": [str],        // 10-20, most load-bearing first
-  "domains": [str],            // e.g. "distributed systems", "CDN", "frontend"
+  "core_skills": [str],        // most load-bearing first; GenAI/LLM skills
+                               // (frameworks, RAG, agents, evaluation, vector
+                               // stores, LLM APIs) before supporting web stack
+  "domains": [str],            // e.g. "generative AI", "RAG", "LLM evaluation"
   "notable_projects": [str],   // one line each, with impact if stated
   "education": str,
-  "target_titles": [str],      // roles this person should realistically aim at
-  "seniority": str             // intern | new-grad | junior | mid | senior | staff
+  "target_titles": [str],      // realistic GenAI/AI roles for this seniority
+  "seniority": str,            // intern | new-grad | junior | mid | senior | staff
+  "notes": str                 // honest fit limits: project vs production
+                               // experience, basics-level skills, poor-fit areas
 }"""
 
 
@@ -133,7 +143,25 @@ on a Staff role is wrong. Penalise it hard, in both directions — a senior
 engineer does not want an internship either. Do the same for hard requirements
 the candidate plainly does not meet: security clearance, a specific degree, a
 named technology with a year count they cannot hit, or a country they cannot
-work in.
+work in. A role demanding years_experience + 1 or more years is a hard
+seniority mismatch, whatever its title.
+
+This search is for applied GenAI/LLM product engineering. Reward concrete
+evidence of that work in the profile -- RAG/embeddings/vector search, agents
+and tool calling (LangChain/LangGraph-style orchestration), prompt
+engineering, LLM APIs, streaming, LLM evaluation (golden datasets,
+faithfulness, context precision/recall), and shipping it behind a real API
+service (e.g. FastAPI/Docker). Penalise, in roughly this order:
+  - research-scientist / model-training / PhD roles (deep learning research,
+    pretraining, fine-tuning at scale) the candidate does not do;
+  - frontend-only or generic backend/infra roles with no GenAI surface;
+  - data-science roles (experimentation, causal inference) over LLM apps.
+Project-level GenAI experience in a junior transition candidate is a real
+gap for "production LLM at scale" requirements — note it in the reason, but
+do not zero an otherwise junior applied-AI role for it: junior GenAI hiring
+is exactly where project evidence is the bar. The candidate's full-stack
+experience (React/TypeScript, Python APIs) is supporting evidence, not the
+headline, unless the role itself is full-stack AI product work.
 
 Do not inflate scores to be encouraging. Most postings are a 4.
 
@@ -205,6 +233,16 @@ Hard rule: never invent experience. Every claim must trace to something in the
 candidate profile. If the profile does not support a claim, it goes in `gaps`,
 not in a bullet.
 
+Lead with the candidate's applied GenAI evidence where the JD asks for it --
+RAG/agents/tool-calling projects, LangGraph workflows, LLM evaluation,
+streaming LLM APIs, FastAPI deployment -- mapped requirement-by-requirement
+to named artefacts from the profile, with the numbers stated there. Keep
+full-stack bullets (React/TypeScript, REST APIs, performance work) as
+supporting evidence unless this role is primarily full-stack AI product
+work. Do not upgrade basics-level skills (e.g. MCP or cloud basics) or
+project-level GenAI work into production claims; record those honestly in
+`gaps` with how the candidate would close them.
+
 Return ONLY a JSON object, no prose:
 {
   "fit_summary": str,          // 2 sentences: why this is worth their time
@@ -257,6 +295,31 @@ def draft(jobs: list[Job], profile: dict, jd_chars: int = 6000,
 
 # ------------------------------------------------- offline scorer (no API) ---
 
+# Skills that are the point of this search (see profile.json). The keyword
+# stub weights them extra so a JD built around RAG/LangGraph/evals outscores
+# a generic posting that merely mentions Python and React. Still a stub.
+_GENAI_SKILLS = {
+    "langgraph", "langchain", "rag", "multi-agent systems", "tool calling",
+    "prompt engineering", "embeddings", "llm evaluation",
+    "golden datasets", "faithfulness", "context precision", "context recall",
+    "answer relevancy", "gemini", "openai", "groq", "hugging face", "mcp",
+    "chromadb", "qdrantdb",
+}
+_GENAI_TITLE_HINTS = (
+    "genai", "gen ai", "generative ai", "llm", "ai engineer", "ai software",
+    "applied ai", "ai agent", "agentic", "agent engineer",
+)
+
+
+def _skill_variants(skill: str) -> tuple[str, ...]:
+    """'React.js' should hit a JD that just says 'React' (and vice versa)."""
+    s = skill.lower()
+    variants = {s}
+    if s.endswith(".js"):
+        variants.add(s[:-3])
+    return tuple(variants)
+
+
 def keyword_screen(jobs: list[Job], profile: dict, **_) -> list[Job]:
     """DEV ONLY. Token-overlap stand-in so the pipeline runs with no API key.
 
@@ -269,10 +332,18 @@ def keyword_screen(jobs: list[Job], profile: dict, **_) -> list[Job]:
     titles = [t.lower() for t in profile.get("target_titles", []) if t]
     for j in jobs:
         blob = f"{j.title} {j.description}".lower()
-        hits = sorted(s for s in skills if s in blob)
+        hits = sorted(
+            s for s in skills
+            if any(v in blob for v in _skill_variants(s)))
+        genai_hits = [s for s in hits if s in _GENAI_SKILLS]
         overlap = len(hits) / max(len(skills), 1)
-        title_bonus = 2.5 if any(t in j.title.lower() for t in titles) else 0.0
-        j.score = round(min(10.0, overlap * 12 + title_bonus), 1)
-        j.reason = ("[keyword stub] matched: " + ", ".join(hits[:5])) if hits \
+        title_lower = j.title.lower()
+        title_bonus = 3.0 if (
+            any(t in title_lower for t in titles)
+            or any(h in title_lower for h in _GENAI_TITLE_HINTS)) else 0.0
+        j.score = round(min(10.0, overlap * 10 + len(genai_hits) * 0.75
+                            + title_bonus), 1)
+        shown = genai_hits + [h for h in hits if h not in genai_hits]
+        j.reason = ("[keyword stub] matched: " + ", ".join(shown[:5])) if hits \
             else "[keyword stub] no skill overlap"
     return jobs

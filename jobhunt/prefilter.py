@@ -32,6 +32,13 @@ def _parse_date(value: str | None) -> datetime | None:
 
 def prefilter(jobs: list[Job], cfg: dict) -> list[Job]:
     inc = cfg.get("include_titles") or [r"."]
+    # Two-tier title gate (see config.yaml): a strong GenAI/AI title passes on
+    # the title alone, but a generic SWE title ("Software Engineer",
+    # "Backend Engineer", "SDE II") only passes when the JD itself is GenAI
+    # work. That keeps India-based junior GenAI roles -- usually titled plain
+    # SDE/Backend -- without letting every generic SWE posting reach the LLM.
+    generic_inc = cfg.get("generic_titles") or []
+    generic_kw = cfg.get("generic_title_keywords") or []
     exc = cfg.get("exclude_titles") or []
     location_cfg = cfg.get("locations") or []
     if isinstance(location_cfg, dict):
@@ -48,7 +55,11 @@ def prefilter(jobs: list[Job], cfg: dict) -> list[Job]:
 
     kept, stats = [], {"title": 0, "location": 0, "age": 0}
     for j in jobs:
-        if not _any_match(inc, j.title) or (exc and _any_match(exc, j.title)):
+        title_ok = _any_match(inc, j.title)
+        if not title_ok and generic_inc and _any_match(generic_inc, j.title):
+            title_ok = bool(generic_kw) and _any_match(
+                generic_kw, f"{j.title} {j.description}")
+        if not title_ok or (exc and _any_match(exc, j.title)):
             stats["title"] += 1
             continue
 

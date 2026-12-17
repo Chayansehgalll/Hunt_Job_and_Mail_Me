@@ -20,8 +20,9 @@ from jobhunt import llm, providers
 from jobhunt.fetch import Job
 from jobhunt.providers import LLMError, Provider
 
-PROFILE = {"core_skills": ["Go", "Kubernetes"], "target_titles": ["Backend Engineer"],
-           "seniority": "mid", "years_experience": 3}
+PROFILE = {"core_skills": ["Python", "LangGraph", "RAG", "FastAPI"],
+           "target_titles": ["AI Engineer", "LLM Engineer"],
+           "seniority": "junior", "years_experience": 1}
 
 
 class StubProvider(Provider):
@@ -48,9 +49,9 @@ class StubProvider(Provider):
         return json.loads(self.calls[i]["user"].split("JOBS:\n", 1)[1])
 
 
-def make_jobs(n: int, desc: str = "Go and Kubernetes at scale.") -> list[Job]:
+def make_jobs(n: int, desc: str = "Build RAG services with LangGraph and FastAPI.") -> list[Job]:
     return [Job(job_id=f"greenhouse:acme:{i}", ats="greenhouse", company="Acme",
-                title=f"Backend Engineer {i}", location="Bangalore",
+                title=f"AI Engineer {i}", location="Bengaluru",
                 url=f"https://example.com/{i}", description=desc)
             for i in range(n)]
 
@@ -179,11 +180,11 @@ def test_fenced_reply_with_preamble_still_scores(capsys):
     jobs = make_jobs(1)
     stub = StubProvider([
         "Sure! Here are the scores:\n```json\n"
-        f'[{{"job_id": "{jobs[0].job_id}", "score": 8.5, "reason": "strong Go match"}}]'
+        f'[{{"job_id": "{jobs[0].job_id}", "score": 8.5, "reason": "strong RAG match"}}]'
         "\n```"])
     llm.screen(jobs, PROFILE, batch_size=8, provider=stub, model="m")
     assert jobs[0].score == 8.5
-    assert jobs[0].reason == "strong Go match"
+    assert jobs[0].reason == "strong RAG match"
 
 
 # ------------------------------------------------------- failure modes -----
@@ -212,8 +213,8 @@ def test_draft_kit_has_every_key_the_digest_renders():
     jobs = make_jobs(1)
     stub = StubProvider(["```json\n" + json.dumps({
         "fit_summary": "Two sentences about fit.",
-        "tailored_bullets": ["Cut p99 by 70%", "Migrated 40 services"],
-        "gaps": ["No Rust in production"],
+        "tailored_bullets": ["Built a LangGraph RAG workflow", "Cut p99 by 70%"],
+        "gaps": ["No production LLM scale yet"],
         "cover_note": "A plain 130-word note.",
         "questions_to_ask": ["How is on-call split?", "What is the deploy cadence?"],
     }) + "\n```"])
@@ -267,6 +268,25 @@ def test_keyword_screen_stays_in_range_with_an_empty_profile():
     jobs = make_jobs(1)
     llm.keyword_screen(jobs, {})
     assert 0 <= jobs[0].score <= 10
+
+
+def test_keyword_screen_weights_genai_evidence_over_generic_web_work():
+    """The stub is dev-only, but the --mock demo must rank a RAG/LangGraph
+    role above a generic React/Python posting for a GenAI profile."""
+    profile = {"core_skills": ["Python", "React.js", "LangGraph", "RAG",
+                               "Faithfulness", "FastAPI"],
+               "target_titles": ["AI Engineer"]}
+    genai = Job(job_id="ashby:x:1", ats="ashby", company="X",
+                title="AI Engineer, RAG", location="Bengaluru",
+                url="https://example.com",
+                description="LangGraph RAG service with faithfulness evals in FastAPI.")
+    generic = Job(job_id="ashby:x:2", ats="ashby", company="X",
+                  title="Backend Engineer", location="Bengaluru",
+                  url="https://example.com",
+                  description="Python and React dashboards.")
+    llm.keyword_screen([genai, generic], profile)
+    assert genai.score > generic.score
+    assert "langgraph" in genai.reason
 
 
 # ------------------------------------------------- provider resolution -----

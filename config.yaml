@@ -1,49 +1,83 @@
 filters:
-  include_titles:
-    - "engineer"
-    - "developer"
-    - "software"
-    - 'full[\s-]?stack'
-    - "frontend"
-    - "front-end"
-    - "backend"
-    - "back-end"
-    - "web"
-    - "product engineer"
-    - "application engineer"
-    - "application developer"
+  # Targeting is built around Chayan_Sehgal_GenAI_Engineer.pdf: a full-stack
+  # SDE (1+ yr, React/TypeScript, FastAPI) transitioning into GenAI product
+  # engineering -- LangChain/LangGraph, RAG, multi-agent/tool-calling systems,
+  # LLM evaluation, deployed with FastAPI + Docker. The gate below therefore
+  # rewards GenAI/LLM/AI-product titles and only lets a generic SWE title
+  # through when the JD itself is GenAI work (see generic_titles). Bare
+  # "engineer"/"frontend"/"react" patterns are deliberately gone: they let
+  # every generic software posting reach the (paid) LLM screen.
+  include_titles:        # strong titles: GenAI/AI role is in the title itself
+    - "generative ai"
+    - '\bgenai\b'
+    - "gen-ai"
+    - "gen ai"
+    - '\bllm\b'
+    - "large language model"
+    - "ai engineer"
+    - '\bai\b.{0,30}\bengineer\b'
+    - '\bengineer\b.{0,30}\bai\b'
+    - "applied ai"
+    - "applied machine learning"
+    - "ai agent"
+    - "agent engineer"
+    - '\bagentic\b'
+    - '\brag\b'
+    - "prompt engineer"
+    - "forward deployed"
     - "member of technical staff"
-    - '\bsde\b'
-    - "software development engineer"
+    - "ai developer"
+    - '\bai\b.{0,20}\bdeveloper\b'
+
+  # Weak titles: a generic SWE title only passes when the JD is GenAI work.
+  # This is where most India-based junior/mid GenAI hiring hides ("SDE II"
+  # building a RAG copilot, "Backend Engineer, LLM Platform", ...), so it is
+  # kept -- but gated on generic_title_keywords in title+description, which
+  # prefilter.py checks for free before any LLM call.
+  generic_titles:
     - "software engineer"
+    - "software development engineer"
+    - '\bsde\b'
     - "software developer"
-    - 'full[\s-]?stack engineer'
-    - 'full[\s-]?stack developer'
-    - "frontend engineer"
-    - "frontend developer"
-    - "front-end engineer"
-    - "front-end developer"
     - "backend engineer"
     - "backend developer"
     - "back-end engineer"
     - "back-end developer"
-    - "web engineer"
-    - "web developer"
-    - "ui engineer"
-    - "ui developer"
-    - "javascript"
-    - "typescript"
-    - "react"
-    - "next"
-    - 'next\.?js'
-    - "node"
-    - 'node\.?js'
-    - "ai engineer"
-    - "applied ai"
-    - "agent engineer"
+    - 'full[\s-]?stack engineer'
+    - 'full[\s-]?stack developer'
+    - "application engineer"
+    - "application developer"
+    - "machine learning engineer"
+    - '\bml engineer\b'
+    - "platform engineer"
+    - "product engineer"
+
+  generic_title_keywords:   # GenAI evidence required for a generic title
+    - '\bgenai\b'
     - "generative ai"
-    - "llm"
-    - "genai"
+    - '\bllm\b'
+    - "large language model"
+    - "langchain"
+    - "langgraph"
+    - '\brag\b'
+    - "retrieval-augmented"
+    - "retrieval augmented"
+    - "ai agent"
+    - '\bagentic\b'
+    - "multi-agent"
+    - "tool calling"
+    - "prompt engineering"
+    - "vector database"
+    - "vector search"
+    - "embeddings"
+    - "openai"
+    - "anthropic"
+    - '\bgemini\b'
+    - "hugging face"
+    - '\bmcp\b'
+    - "llm evaluation"
+    - '\bevals?\b'
+    - "artificial intelligence"
 
   exclude_titles:
     - '\bstaff\b'
@@ -82,6 +116,13 @@ filters:
     - '\bdata scientist\b'
     - '\bmachine learning scientist\b'
     - '\bresearch scientist\b'
+    - '\bresearch engineer\b'
+    - '\bscientist\b'
+    - '\bfrontend\b'
+    - '\bfront-end\b'
+    - '\bdata engineer\b'
+    - '\bsde\s*(iii|3)\b'
+    - '\bphd\b'
     - '\bdevops\b'
     - '\bsre\b'
     - '\bsite reliability\b'
@@ -104,6 +145,7 @@ filters:
       - mumbai
       - pune
       - delhi
+      - new delhi
       - gurugram
       - gurgaon
       - noida
@@ -133,7 +175,7 @@ filters:
       - "no visa sponsorship"
 
   allow_remote: true
-  max_age_days: 60
+  max_age_days: 45
 
 screen_batch_size: 10
 screen_jd_chars: 2600

@@ -1,9 +1,11 @@
 """Mock ATS payloads in each provider's exact native JSON shape.
 
 These exercise the real parsers, so `--mock` tests everything except the
-HTTP hop. Includes deliberate junk (wrong seniority, wrong city, wrong
-function, stale posting, an unlisted Ashby draft) so the filters have
-something to actually reject.
+HTTP hop. Fixtures target the GenAI profile in profile.json: keepers are
+applied-AI roles (strong AI/LLM titles, plus generic SWE titles whose JD is
+GenAI work), and the junk is GenAI-adjacent -- wrong seniority, wrong city,
+wrong function (sales/frontend/data-science/SRE), a stale posting, an
+unlisted Ashby draft -- so the filters have something to actually reject.
 
 Dates are computed relative to *now*, never hardcoded. A fixture with a
 hardcoded date silently ages past `max_age_days` and one day your demo
@@ -38,33 +40,33 @@ def _ashby(days: int) -> str:
 
 STALE_DAYS = 280   # comfortably past any sane max_age_days
 
-_BACKEND_JD = """<p>We are building the control plane for our edge platform.</p>
+_RAG_JD = """<p>We are building the retrieval platform for our LLM products.</p>
 <p><strong>What you'll do</strong></p><ul>
-<li>Design and operate low-latency distributed services handling millions of RPS</li>
-<li>Work in Go and Java across caching, routing and traffic-steering systems</li>
-<li>Own reliability: on-call, incident response, capacity planning</li></ul>
+<li>Design and operate low-latency retrieval pipelines over embeddings and vector search</li>
+<li>Build RAG applications with LangChain and LangGraph, tool calling and streaming responses</li>
+<li>Own LLM evaluation: golden datasets, faithfulness and context-precision checks</li></ul>
 <p><strong>What we look for</strong></p><ul>
-<li>3+ years building backend systems at scale</li>
-<li>Strong fundamentals in data structures, algorithms and networking (TCP/IP, HTTP, DNS)</li>
-<li>Experience with Kubernetes and observability tooling</li></ul>"""
+<li>1-3 years building Python services (FastAPI) or LLM applications</li>
+<li>Hands-on RAG, prompt engineering and LLM API experience (OpenAI, Groq, Gemini)</li>
+<li>Comfort with Docker and a vector store such as ChromaDB or Qdrant</li></ul>"""
 
-_STAFF_JD = """<p>As a Staff Engineer you will set multi-year technical direction
-across three teams, mentor senior engineers, and own architecture for our
-petabyte-scale storage layer.</p><ul><li>10+ years of experience required</li>
-<li>Proven track record leading org-wide migrations</li></ul>"""
+_STAFF_JD = """<p>As a Staff AI Engineer you will set multi-year technical direction
+across three teams, own the LLM platform architecture and mentor senior
+engineers.</p><ul><li>10+ years of experience required</li>
+<li>Proven track record leading org-wide AI migrations</li></ul>"""
 
 _FRONTEND_JD = """<p>Build delightful UI in React and TypeScript. Own our design
 system, animations and accessibility work.</p>"""
 
 GREENHOUSE = {
     "acme-edge": {"jobs": [
-        # keeper: right level, right city, fresh
-        {"id": 5501001, "title": "Software Engineer II, Distributed Systems",
+        # keeper: strong AI title, right city, fresh
+        {"id": 5501001, "title": "AI Engineer, RAG Platform",
          "absolute_url": "https://boards.greenhouse.io/acme-edge/jobs/5501001",
          "location": {"name": "Bangalore, India"},
-         "updated_at": _gh(2), "content": _BACKEND_JD},
+         "updated_at": _gh(2), "content": _RAG_JD},
         # junk: wrong seniority
-        {"id": 5501002, "title": "Staff Software Engineer, Storage",
+        {"id": 5501002, "title": "Staff AI Engineer, LLM Platform",
          "absolute_url": "https://boards.greenhouse.io/acme-edge/jobs/5501002",
          "location": {"name": "Bengaluru, KA"},
          "updated_at": _gh(3), "content": _STAFF_JD},
@@ -75,24 +77,24 @@ GREENHOUSE = {
          "updated_at": _gh(4),
          "content": "<p>Own a $3M quota selling to CIOs.</p>"},
         # junk: wrong city, and not remote
-        {"id": 5501004, "title": "Backend Engineer, Payments",
+        {"id": 5501004, "title": "AI Engineer, Agents",
          "absolute_url": "https://boards.greenhouse.io/acme-edge/jobs/5501004",
          "location": {"name": "San Francisco, CA"},
-         "updated_at": _gh(1), "content": _BACKEND_JD},
+         "updated_at": _gh(1), "content": _RAG_JD},
         # junk: would pass every other gate, but it is ancient
-        {"id": 5501005, "title": "Software Engineer, Platform",
+        {"id": 5501005, "title": "Generative AI Engineer",
          "absolute_url": "https://boards.greenhouse.io/acme-edge/jobs/5501005",
          "location": {"name": "Remote - India"},
-         "updated_at": _gh(STALE_DAYS), "content": _BACKEND_JD},
+         "updated_at": _gh(STALE_DAYS), "content": _RAG_JD},
     ]},
     "novapay": {"jobs": [
-        # keeper: "SDE" spelled out — the bare regex "sde" would miss this
-        {"id": 7702001, "title": "Software Development Engineer, Core Infra",
+        # keeper: generic SDE title, but the JD is GenAI work (generic tier)
+        {"id": 7702001, "title": "Software Development Engineer, Core Platform",
          "absolute_url": "https://boards.greenhouse.io/novapay/jobs/7702001",
          "location": {"name": "Bengaluru, India"},
          "updated_at": _gh(1),
-         "content": _BACKEND_JD + "<p>Java, Kafka, Postgres. Hybrid, 3 days in office.</p>"},
-        # junk: wrong discipline
+         "content": _RAG_JD + "<p>Python, FastAPI, Postgres. Hybrid, 3 days in office.</p>"},
+        # junk: wrong discipline (frontend-only, even though it says AI nowhere)
         {"id": 7702002, "title": "Frontend Engineer, Design Systems",
          "absolute_url": "https://boards.greenhouse.io/novapay/jobs/7702002",
          "location": {"name": "Bengaluru, India"},
@@ -103,18 +105,18 @@ GREENHOUSE = {
 LEVER = {
     "quantstack": [
         {"id": "a1b2c3d4-1111-4aaa-9999-000000000001",
-         "text": "Backend Engineer (Go)",
+         "text": "Backend Engineer (Python/FastAPI)",
          "hostedUrl": "https://jobs.lever.co/quantstack/a1b2c3d4-1111-4aaa-9999-000000000001",
          "applyUrl": "https://jobs.lever.co/quantstack/a1b2c3d4-1111-4aaa-9999-000000000001/apply",
-         "categories": {"location": "Bangalore", "team": "Infrastructure",
+         "categories": {"location": "Bangalore", "team": "AI Platform",
                         "commitment": "Full-time"},
          "createdAt": _lever(2),
-         "descriptionPlain": "We run a real-time market data pipeline in Go. "
-                             "You will own ingestion, fan-out and the storage layer.",
+         "descriptionPlain": "We run real-time RAG services in Python. "
+                             "You will own retrieval, embeddings and tool calling.",
          "lists": [{"text": "Requirements",
-                    "content": "<li>2-5 years backend experience</li>"
-                               "<li>Go or Java, strong CS fundamentals</li>"
-                               "<li>Comfort with Kubernetes, gRPC, Kafka</li>"}],
+                    "content": "<li>2-5 years building LLM or backend applications</li>"
+                               "<li>Python with FastAPI; LangChain or LangGraph a plus</li>"
+                               "<li>Comfort with Docker, Postgres, vector search</li>"}],
          "additionalPlain": "We interview with one system design round and one "
                             "pair-programming round. No take-home."},
         {"id": "a1b2c3d4-1111-4aaa-9999-000000000002",
@@ -141,17 +143,17 @@ LEVER = {
 ASHBY = {
     "helioscale": {"jobs": [
         {"id": "9f8e7d6c-2222-4bbb-8888-000000000001",
-         "title": "Software Engineer, Networking",
+         "title": "AI Engineer, Inference Platform",
          "location": "Bengaluru, India", "isListed": True,
          "jobUrl": "https://jobs.ashbyhq.com/helioscale/9f8e7d6c-2222-4bbb-8888-000000000001",
          "publishedAt": _ashby(1),
          "compensation": {"compensationTierSummary": "₹32L – ₹48L"},
-         "descriptionPlain": "Work on our anycast network and HTTP proxy layer. "
-                             "You will tune TCP congestion control, build DNS "
-                             "steering logic and reduce p99 latency across POPs. "
-                             "We use Rust and Go. 2+ years experience."},
+         "descriptionPlain": "Work on our LLM inference platform. "
+                             "You will build streaming LLM APIs, tune retrieval latency "
+                             "and ship RAG features with LangChain. Python and Docker. "
+                             "1+ years experience."},
         {"id": "9f8e7d6c-2222-4bbb-8888-000000000002",
-         "title": "Software Engineer, Networking",
+         "title": "AI Engineer, Inference Platform",
          "location": "Bengaluru, India", "isListed": False,
          "jobUrl": "https://jobs.ashbyhq.com/helioscale/unlisted",
          "publishedAt": _ashby(1),

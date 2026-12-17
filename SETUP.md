@@ -1,6 +1,6 @@
 # Main Final Commands
 If resume is changed
-python -m jobhunt profile --resume resume.pdf
+python -m jobhunt profile --resume Chayan_Sehgal_GenAI_Engineer.pdf
 .venv\Scripts\activate  
 python -m jobhunt run --send
 
@@ -110,13 +110,13 @@ python -m jobhunt run --mock --scorer keyword
 
 ```
 [2/5] filtering
-  prefilter: 12 -> 5 (dropped title=5 location=1 stale=1)
-[3/5] screening 5 jobs (keyword stub — DEV ONLY)
-  3 scored >= 7.0
+  prefilter: 12 -> 4 (dropped title=6 location=1 stale=1)
+[3/5] screening 4 jobs (keyword stub — DEV ONLY)
+  4 scored >= 5.5
 [5/5] digest
   wrote out/digest.html
 
-funnel: 12 scanned -> 5 passed filters -> 5 new -> 3 in digest
+funnel: 12 scanned -> 4 passed filters -> 4 new -> 4 in digest
 ```
 
 Open `out/digest.html` in your browser. That's the shape of the email you'll get.
@@ -199,7 +199,7 @@ list your key printed.
 Put your resume in the project folder, then:
 
 ```bash
-python -m jobhunt profile --resume resume.pdf
+python -m jobhunt profile --resume Chayan_Sehgal_GenAI_Engineer.pdf
 ```
 
 This writes `profile.json`. **Open it and fix anything wrong** — this file is
@@ -224,19 +224,30 @@ Set three things:
 
 ```yaml
 filters:
-  include_titles:     # a job must match at least one of these
+  include_titles:     # strong titles: GenAI/AI role in the title itself
+    - 'generative ai'
+    - '\bllm\b'
+    - '\bai\b.{0,30}\bengineer\b'
+  generic_titles:     # generic SWE titles need GenAI evidence in the JD
     - 'software engineer'
     - '\bsde\b'
+  generic_title_keywords:
+    - 'langchain'
+    - '\brag\b'
+    - 'llm evaluation'
   exclude_titles:     # ...and none of these
     - '\b(staff|principal|senior)\b'    # drop levels you can't reach yet
     - '\b(sales|marketing|recruit)\b'
+    - '\bscientist\b'                    # research roles, not applied GenAI
   locations:          # matched against location + title
     - bangalore
     - bengaluru
+    - hyderabad
+    - india
   allow_remote: true
-  max_age_days: 30
-score_threshold: 7.0  # below this, no draft and no digest slot
-max_per_digest: 5
+  max_age_days: 45
+score_threshold: 5.5  # below this, no draft and no digest slot
+max_per_digest: 10
 ```
 
 Two traps worth knowing:
@@ -266,7 +277,10 @@ To find a company's board, search *"<company> careers greenhouse"* (or lever /
 ashby). If none of the three work, that company uses a different system and this
 tool can't read it — that's fine, move on.
 
-Start with **10–15 companies you would actually join**. A list of 200 is noise.
+The shipped `companies.yaml` already lists ~28 verified GenAI-relevant
+boards (India first, then global LLM/AI-product companies). Extra boards
+are cheap — the free prefilter drops almost everything — but trim any
+board that never produces a keeper. A list of 200 is still noise.
 
 A dead slug prints `HTTP 404` and the run continues, so a wrong entry never
 breaks anything. But watch the job counts printed per board — a board reporting

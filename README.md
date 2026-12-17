@@ -39,11 +39,11 @@ pipeline runs with no secrets configured. You should see:
 [2/5] filtering
   prefilter: 12 -> 4 (dropped title=6 location=1 stale=1)
 [3/5] screening 4 jobs (keyword stub — DEV ONLY)
-  3 scored >= 7.0
+  4 scored >= 5.5
 [5/5] digest
   wrote out/digest.html
 
-funnel: 12 scanned -> 4 passed filters -> 4 new -> 3 in digest
+funnel: 12 scanned -> 4 passed filters -> 4 new -> 4 in digest
 ```
 
 Open `out/digest.html` in a browser. That's the email you'd have received.
@@ -67,12 +67,17 @@ careers board:
 | `jobs.lever.co/netlify` | `lever` | `netlify` |
 | `jobs.ashbyhq.com/ramp` | `ashby` | `ramp` |
 
-The shipped list is **examples** — verify each before trusting the output.
-Companies migrate between ATS vendors and slugs go dead. A dead slug prints an
-HTTP status and returns nothing; it never kills the run. Watch the per-board
-counts on stdout: a board reporting 0 every day is a slug that needs fixing.
+The shipped list (~28 boards) is curated for one GenAI profile — India
+boards and global LLM/AI-product companies first — and every slug was
+verified live when added. Companies migrate between ATS vendors and slugs
+go dead. A dead slug prints an HTTP status and returns nothing; it never
+kills the run. Watch the per-board counts on stdout: a board reporting 0
+every day is a slug that needs fixing.
 
-Start with 10–15 companies. A list of 200 is mostly noise.
+Extra boards are cheap here: the title/location/GenAI-JD prefilter drops
+almost everything for free before any LLM call, so a board with no match
+today can still surface tomorrow's role. A list of 200 is still noise —
+trim boards that never produce a keeper.
 
 **No LinkedIn or Naukri.** Neither has a public API and scraping them violates
 their terms of service. The three ATS endpoints above are documented, unauthenticated,
@@ -87,14 +92,21 @@ and EU-only remote jobs are discarded.
 
 ```yaml
 filters:
-  include_titles: ['\bsde\b', 'software development engineer', ...]
-  exclude_titles: ['\b(staff|principal)\b', '\b(manager)\b', ...]
-  locations: [bangalore, bengaluru, india]
+  include_titles: ['generative ai', '\bllm\b', 'ai engineer', ...]  # GenAI in the title
+  generic_titles: ['\bsde\b', 'software development engineer', ...]
+  generic_title_keywords: ['langchain', '\brag\b', 'llm evaluation', ...]
+  exclude_titles: ['\b(staff|principal|senior)\b', '\bmanager\b', '\bscientist\b', ...]
+  locations: [bangalore, bengaluru, hyderabad, india]
   allow_remote: true
-  max_age_days: 30
-score_threshold: 7.0
-max_per_digest: 5
+  max_age_days: 45
+score_threshold: 5.5
+max_per_digest: 10
 ```
+
+A strong GenAI title passes on the title alone. A generic SWE title
+(SDE/Backend/Full-Stack) only passes when the JD itself mentions GenAI
+work — that is where most junior India GenAI hiring hides, without letting
+every generic software posting reach the paid LLM screen.
 
 > **`sde` does not match "Software Development Engineer".** They share no
 > substring. Use `\bsde\b` for the acronym *and* list the spelled-out variants
@@ -105,7 +117,7 @@ max_per_digest: 5
 
 ```bash
 cp .env.example .env      # add ANTHROPIC_API_KEY
-python -m jobhunt profile --resume resume.pdf
+python -m jobhunt profile --resume Chayan_Sehgal_GenAI_Engineer.pdf
 ```
 
 PDFs go over as a base64 document block (Anthropic and Gemini both read them
@@ -212,7 +224,7 @@ jobhunt/
   cli.py         argparse: profile / run / applied / stats
 config.yaml      filters, thresholds, paths
 companies.yaml   boards to poll
-tests/           55 tests, no network, no key
+  tests/           82 tests, no network, no key
 ```
 
 HTTP is kept out of the parsers on purpose. Each `parse_*(slug, company, body)`

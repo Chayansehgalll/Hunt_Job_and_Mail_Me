@@ -49,23 +49,23 @@ def test_strip_html_handles_none_and_empty():
 
 def test_greenhouse_maps_every_field():
     jobs = parse_greenhouse("acme-edge", "Acme Edge", mock.GREENHOUSE["acme-edge"])
-    j = next(j for j in jobs if j.title.startswith("Software Engineer II"))
+    j = next(j for j in jobs if j.title.startswith("AI Engineer"))
     assert j.job_id == "greenhouse:acme-edge:5501001"
     assert j.ats == "greenhouse"
     assert j.company == "Acme Edge"
     assert j.location == "Bangalore, India"
     assert j.url.startswith("https://boards.greenhouse.io/")
-    assert "distributed services" in j.description
+    assert "retrieval pipelines" in j.description
 
 
 def test_lever_concatenates_description_lists_and_additional():
     """The requirements live in lists[], not descriptionPlain. Drop the
     concatenation and every Lever job looks unqualified."""
     jobs = parse_lever("quantstack", "QuantStack", mock.LEVER["quantstack"])
-    j = next(j for j in jobs if j.title == "Backend Engineer (Go)")
-    assert "market data pipeline" in j.description      # descriptionPlain
+    j = next(j for j in jobs if j.title == "Backend Engineer (Python/FastAPI)")
+    assert "real-time RAG services" in j.description    # descriptionPlain
     assert "Requirements" in j.description              # lists[].text
-    assert "2-5 years backend experience" in j.description  # lists[].content
+    assert "building LLM or backend applications" in j.description  # lists[].content
     assert "No take-home" in j.description              # additionalPlain
 
 
@@ -74,7 +74,7 @@ def test_lever_createdAt_is_epoch_milliseconds():
     and the freshness filter eats the whole board without a word."""
     two_days_ago = (datetime.now(timezone.utc) - timedelta(days=2)).date()
     jobs = parse_lever("quantstack", "QuantStack", mock.LEVER["quantstack"])
-    j = next(j for j in jobs if j.title == "Backend Engineer (Go)")
+    j = next(j for j in jobs if j.title == "Backend Engineer (Python/FastAPI)")
     assert j.posted_at == two_days_ago.isoformat()
 
 
@@ -86,7 +86,7 @@ def test_ashby_skips_unlisted_drafts():
 
 def test_ashby_reads_compensation_and_html_fallback():
     jobs = parse_ashby("helioscale", "Helioscale", mock.ASHBY["helioscale"])
-    networking = next(j for j in jobs if j.title == "Software Engineer, Networking")
+    networking = next(j for j in jobs if j.title == "AI Engineer, Inference Platform")
     assert networking.salary == "₹32L – ₹48L"
     ds = next(j for j in jobs if j.title == "Data Scientist, Growth")
     assert "Causal inference" in ds.description   # descriptionHtml fallback
@@ -110,12 +110,18 @@ def test_parsers_take_decoded_json_not_a_response():
 # -------------------------------------------------------------- prefilter ---
 
 @pytest.mark.parametrize("title", [
-    "Software Engineer II, Distributed Systems",
-    "Software Development Engineer, Core Infra",
-    "Backend Engineer (Go)",
-    "Site Reliability Engineer",
-    "SDE II",
+    "AI Engineer, RAG Platform",
+    "Generative AI Engineer",
+    "GenAI Software Engineer",
+    "LLM Engineer",
+    "Applied AI Engineer",
+    "AI Agent Engineer",
+    "Agentic AI Engineer",
     "Agent Engineer",
+    "Software Engineer, AI Platform",
+    "Forward Deployed Engineer, AI",
+    "Member of Technical Staff, AI",
+    "Prompt Engineer",
 ])
 def test_include_titles_match_real_titles(title):
     inc = FILTERS["include_titles"]
@@ -125,19 +131,57 @@ def test_include_titles_match_real_titles(title):
 def test_bare_sde_regex_does_not_match_the_spelled_out_title():
     """The bug: `sde` looks like it covers "Software Development Engineer".
     It does not — they share no substring. \\bsde\\b plus the spelled-out
-    variant is why both titles survive the filter."""
+    variant is why both titles survive the filter -- now via the GENERIC
+    tier: a spelled-out SDE title only passes when its JD is GenAI work."""
     assert not re.search(r"\bsde\b", "Software Development Engineer", re.I)
     assert re.search(r"\bsde\b", "SDE II", re.I)
-    inc = FILTERS["include_titles"]
-    assert any(re.search(p, "Software Development Engineer, Core Infra", re.I) for p in inc)
+    generic = FILTERS["generic_titles"]
+    assert any(re.search(p, "Software Development Engineer, Core Infra", re.I)
+               for p in generic)
+    assert not any(re.search(p, "Software Development Engineer, Core Infra", re.I)
+                   for p in FILTERS["include_titles"])
+    from jobhunt.fetch import Job
+    genai_jd = Job(job_id="greenhouse:x:1", ats="greenhouse", company="X",
+                   title="Software Development Engineer, Core Infra",
+                   location="Bengaluru, India", url="https://example.com",
+                   description="Build RAG services with LangGraph and FastAPI.")
+    plain_jd = Job(job_id="greenhouse:x:2", ats="greenhouse", company="X",
+                   title="Software Development Engineer, Core Infra",
+                   location="Bengaluru, India", url="https://example.com",
+                   description="Build Go services on Kubernetes.")
+    assert prefilter([genai_jd], FILTERS) == [genai_jd]
+    assert prefilter([plain_jd], FILTERS) == []
+
+
+def test_generic_non_ai_titles_are_rejected_even_with_a_hiring_company():
+    """The GenAI resume is not a frontend/backend-generalist resume anymore:
+    bare frontend, Go backend and training-only ML titles must not reach
+    the LLM screen, however well-known the company."""
+    from jobhunt.fetch import Job
+
+    def job(title, desc):
+        return Job(job_id="lever:x:1", ats="lever", company="X", title=title,
+                   location="Bangalore, India", url="https://example.com",
+                   description=desc)
+
+    assert prefilter([job("Frontend Engineer, Design Systems",
+                          "React and TypeScript UI work.")], FILTERS) == []
+    assert prefilter([job("Backend Engineer (Go)",
+                          "Market data pipelines in Go and Kafka.")], FILTERS) == []
+    assert prefilter([job("Machine Learning Engineer, Training",
+                          "Pretrain deep learning models in PyTorch.")], FILTERS) == []
 
 
 @pytest.mark.parametrize("title", [
     "Staff Software Engineer, Storage",       # too senior
+    "Staff AI Engineer, LLM Platform",        # too senior
+    "Senior Generative AI Engineer",          # too senior for 1 yr
     "Engineering Manager, Platform",          # management track
     "Enterprise Account Executive",           # wrong function
     "Android Engineer, Mobile Platform",      # wrong discipline
     "Data Scientist, Growth",                 # wrong discipline
+    "Research Scientist, LLMs",               # research, not applied GenAI
+    "Frontend Engineer, AI Design Systems",   # frontend-only
 ])
 def test_junk_titles_are_rejected(title):
     inc, exc = FILTERS["include_titles"], FILTERS["exclude_titles"]
@@ -150,16 +194,16 @@ def test_full_mock_funnel_keeps_only_configured_matches():
     kept = prefilter(fetch_all_mock(), FILTERS)
     titles = sorted(j.title for j in kept)
     assert titles == [
-        "Backend Engineer (Go)",
-        "Frontend Engineer, Design Systems",
-        "Software Development Engineer, Core Infra",
-        "Software Engineer II, Distributed Systems",
+        "AI Engineer, Inference Platform",
+        "AI Engineer, RAG Platform",
+        "Backend Engineer (Python/FastAPI)",
+        "Software Development Engineer, Core Platform",
     ]
 
 
 def test_stale_posting_is_dropped_by_freshness_gate():
     kept = prefilter(fetch_all_mock(), FILTERS)
-    assert not any("Software Engineer, Platform" == j.title for j in kept)
+    assert not any("Generative AI Engineer" == j.title for j in kept)
 
 
 def test_wrong_city_dropped_but_remote_kept():
@@ -167,7 +211,7 @@ def test_wrong_city_dropped_but_remote_kept():
     assert not any("San Francisco" in (j.location or "") for j in kept)
     from jobhunt.fetch import Job
     remote = Job(job_id="lever:x:1", ats="lever", company="X",
-                 title="Backend Engineer", location="Remote - India",
+                 title="AI Engineer", location="Remote - India",
                  url="https://example.com", description="India remote role")
     assert prefilter([remote], FILTERS) == [remote]
 
@@ -176,8 +220,8 @@ def test_allow_remote_is_what_lets_an_out_of_region_remote_role_through():
     """Remote roles outside a named city need an explicit eligible scope."""
     from jobhunt.fetch import Job
     remote = Job(job_id="lever:x:1", ats="lever", company="X",
-                 title="Backend Engineer", location="Remote - Global",
-                 url="https://example.com", description="Go")
+                 title="AI Engineer", location="Remote - Global",
+                 url="https://example.com", description="Build LLM products.")
 
     kept_on = prefilter([remote], dict(FILTERS, allow_remote=True))
     kept_off = prefilter([remote], dict(FILTERS, allow_remote=False))
@@ -189,7 +233,7 @@ def test_allow_remote_is_what_lets_an_out_of_region_remote_role_through():
 def test_remote_us_only_role_is_rejected():
     from jobhunt.fetch import Job
     remote = Job(job_id="ashby:x:1", ats="ashby", company="X",
-                 title="Backend Engineer", location="Remote",
+                 title="AI Engineer", location="Remote",
                  url="https://example.com",
                  description="Remote position, US only. Must be authorized "
                              "to work in the United States.")
@@ -200,7 +244,7 @@ def test_remote_us_only_role_is_rejected():
 def test_explicit_remote_city_outside_target_region_is_rejected():
     from jobhunt.fetch import Job
     remote = Job(job_id="ashby:x:3", ats="ashby", company="X",
-                 title="Backend Engineer", location="Remote, San Francisco, CA",
+                 title="AI Engineer", location="Remote, San Francisco, CA",
                  url="https://example.com",
                  description="Our distributed team works remotely worldwide.")
 
@@ -213,8 +257,9 @@ def test_remote_india_role_is_kept():
                  title="Agent Engineer", location="Remote - India",
                  url="https://example.com", description="Build AI agents.")
     remote_city = Job(job_id="ashby:x:4", ats="ashby", company="X",
-                      title="Frontend Engineer", location="Remote - Bengaluru",
-                      url="https://example.com", description="Build web apps.")
+                      title="Full Stack Engineer", location="Remote - Bengaluru",
+                      url="https://example.com",
+                      description="Build LLM RAG features with LangChain and FastAPI.")
 
     assert prefilter([remote], FILTERS) == [remote]
     assert prefilter([remote_city], FILTERS) == [remote_city]
@@ -223,3 +268,49 @@ def test_remote_india_role_is_kept():
 def test_empty_filters_keep_everything():
     jobs = fetch_all_mock()
     assert len(prefilter(jobs, {})) == len(jobs)
+
+
+# ------------------------------------------------- GenAI targeting (config) --
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_profile_is_built_around_the_genai_resume():
+    """profile.json must describe the GenAI-engineer resume, not a generic
+    full-stack one: GenAI skills first-class, junior target titles, and the
+    honest project-vs-production caveat the screen prompt relies on."""
+    profile = yaml.safe_load((ROOT / "profile.json").read_text(encoding="utf-8")) \
+        if (ROOT / "profile.json").exists() else None
+    if profile is None:
+        pytest.skip("profile.json is personal/gitignored; present on the owner's machine")
+    skills = {s.lower() for s in profile["core_skills"]}
+    assert {"langgraph", "langchain", "rag", "llm evaluation",
+            "faithfulness", "chromadb"} <= skills
+    assert profile["seniority"] == "junior"
+    assert profile["years_experience"] <= 2
+    assert "AI Engineer" in profile["target_titles"]
+    assert not any(t.startswith(("Staff", "Senior", "Principal"))
+                   for t in profile["target_titles"])
+
+
+def test_example_profile_is_genai_shaped():
+    """The --mock fallback profile must score GenAI fixtures, not Go/Kafka."""
+    example = yaml.safe_load(
+        (ROOT / "profile.example.json").read_text(encoding="utf-8"))
+    skills = {s.lower() for s in example["core_skills"]}
+    assert {"langgraph", "rag", "fastapi"} <= skills
+    assert "AI Engineer" in example["target_titles"]
+
+
+def test_companies_yaml_has_no_duplicate_boards_and_covers_genai():
+    companies = yaml.safe_load(
+        (ROOT / "companies.yaml").read_text(encoding="utf-8"))["companies"]
+    keys = [(c["ats"], c["slug"]) for c in companies]
+    assert len(keys) == len(set(keys)), "duplicate ATS board in companies.yaml"
+    assert all(c["ats"] in {"greenhouse", "lever", "ashby"} for c in companies)
+    assert all(c.get("name") for c in companies)
+    slugs = {c["slug"] for c in companies}
+    # The GenAI core: India (Sarvam) + global LLM labs + the resume's stack
+    # (LangChain/LlamaIndex, Pinecone, Supabase, Vercel).
+    assert {"sarvam", "openai", "anthropic", "perplexity", "cohere",
+            "langchain", "llamaindex", "pinecone", "supabase"} <= slugs
